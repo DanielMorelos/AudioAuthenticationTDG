@@ -1,65 +1,62 @@
 # AudioAuthenticationTDG
 
-**Detección y localización de empalmes entre dispositivos móviles mediante aprendizaje de métricas de distancia**
+[Español](README.es.md)
 
-Prototipo de autenticación forense de audio desarrollado como trabajo de grado en la Escuela de Ingenierías Eléctrica, Electrónica y Telecomunicaciones (E3T), Universidad Industrial de Santander (UIS).
+Detects and locates splices in audio recordings. It checks whether consecutive segments of a file were recorded by the same phone, since each microphone leaves a trace in the signal. It is a thesis prototype (Universidad Industrial de Santander) meant to support forensic examination work.
 
----
+![Distance between consecutive segments of a spliced recording](assets/splice_detection.png)
 
-## Descripción
+*Synthetic splice from an iPhone 12 mini recording into a Huawei Nova 9 recording. The distance between consecutive windows peaks at 27.5 s, above the frozen threshold. The real cut is at 28.1 s.*
 
-Las grabaciones de audio usadas como evidencia pueden alterarse mediante empalmes (splicing): fragmentos grabados con distintos dispositivos se combinan en un mismo archivo. Este proyecto aborda el problema como una verificación de consistencia entre segmentos: cada micrófono deja una huella en la señal, y un salto de distancia entre ventanas consecutivas sugiere un cambio de fuente.
+## Key results
 
-El sistema:
+- **96.2 %** k-NN accuracy (95 % CI 95.0 to 97.2) and **3.0 %** pairwise EER (95 % CI 1.3 to 4.5) when telling phones apart from 1 s windows, on devices seen in training.
+- On spliced audio from seen devices, the highest peak of the distance curve falls within 1 s of the real cut in **76 of 100** test audios (median error 0.51 s).
+- On devices the model never saw (MOBIPHONE), the audio-level AUC is **0.999** and the peak falls within 1 s of the cut in all 100 spliced audios. The threshold has to be recalibrated for that domain.
+- A 75 s recording is analyzed in **5.7 s on CPU**. The model has 912,576 parameters.
 
-1. Divide el audio en ventanas de 1 s y calcula espectrogramas STFT (log-potencia, 1025 × 22).
-2. Procesa cada ventana con una CNN 2D de pesos compartidos (estructura siamesa) que produce un embedding de 64 dimensiones normalizado en L2.
-3. Calcula la distancia entre embeddings de ventanas consecutivas (salto de 0.25 s). El máximo de la secuencia es la puntuación del audio.
-4. Declara el audio empalmado si la puntuación supera un umbral calibrado por EER en validación y luego congelado.
-5. Localiza el empalme como el instante del pico de distancia.
+## How it works
 
-La red se entrena con CosFace usando únicamente segmentos no vocalizados y ruido de fondo (detectados con pYIN) del corpus POLIPHONE.
+The audio is split into 1 s windows. For each window, a spectrogram is computed: it shows how much energy there is at each frequency over time. It comes from the short-time Fourier transform (STFT), with energy on a logarithmic scale, and has 1025 frequency bins × 22 time frames. A 2D CNN with shared weights (a Siamese structure) maps each window to a 64-dimensional embedding with unit L2 norm. The distance between embeddings of consecutive windows, with a 0.25 s hop, gives a curve over time. The maximum of that curve is the score of the audio. The audio is automatically declared spliced if the score exceeds a threshold calibrated by EER on validation data and then frozen. The splice is located at the time of the peak. Since the output is the full curve, the examiner can also review peaks that stand out from the rest of the curve even if they stay below the threshold. If a detailed analysis shows that such a peak is a change of source, the audio can be considered spliced. The conclusion belongs to the examiner, not to the system. This is useful, for example, on devices outside the training domain, where the threshold is not transferable.
 
-## Estructura del repositorio
+The network is trained with CosFace, using only unvoiced segments and background noise (detected with pYIN) from the POLIPHONE corpus. This way the embedding describes the device and not the speaker or the words.
 
-| Archivo | Contenido |
+![t-SNE of device embeddings](assets/tsne_devices.png)
+
+*t-SNE of the embeddings for the 20 POLIPHONE phones, training and validation sets.*
+
+## Repository
+
+| Path | Content |
 |---|---|
-| `training.py` | Clase `Trainer`: bucle de entrenamiento con scheduler, detención temprana, recorte de gradiente y checkpoints reanudables. |
-| `eer_evaluation.py` | Evaluación a nivel de ventana y de audio (EER, FAR, FRR), generación de empalmes sintéticos, estrategias de localización (base, mediana, entropía), evaluación de empalmes con IA y reportes. |
-| Notebook principal | Pipeline completo: carga de datos, partición, extracción de fragmentos no vocalizados, validación cruzada, entrenamiento, calibración, evaluaciones finales, bootstrap y diagnósticos. Pensado para ejecutarse en Google Colab. |
+| `src/training.py` | `Trainer` class: training loop with scheduler, early stopping, gradient clipping and resumable checkpoints. |
+| `src/eer_evaluation.py` | Window-level and audio-level evaluation (EER, FAR, FRR), synthetic splice generation, localization strategies (baseline, median, entropy), evaluation on AI splices and reports. |
+| `notebooks/AudioSplicingAuthentication.ipynb` | Full pipeline: data loading, split, unvoiced segment extraction, cross-validation, training, calibration, final evaluations, bootstrap and diagnostics. Meant to run on Google Colab. |
+| `src/audiosplicingauthentication.py` | The same notebook exported as a script, for reading. |
+| `docs/anexos/` | Appendices of the thesis report, in Spanish. |
+| `weights/` | Pretrained weights (3.6 MB). |
+| `assets/` | Figures used in this README. |
 
-## Datos
+## Data
 
-| Conjunto | Uso | Fuente |
+| Set | Use | Source |
 |---|---|---|
-| **POLIPHONE** (20 teléfonos, habla, 44.1 kHz) | Entrenamiento, validación y prueba | [Zenodo](https://doi.org/10.5281/zenodo.13903412) (CC BY 4.0) |
-| **MOBIPHONE** | Dispositivos no vistos (generalización) | [liweigithub128/AudioDataset](https://github.com/liweigithub128/AudioDataset) |
-| Empalmes y segmentos generados con IA | Evaluación de manipulación con voz sintética | [BasededatosAutenticaciondeAudios](https://github.com/DanielMorelos/BasededatosAutenticaciondeAudios) |
+| **POLIPHONE** (20 phones, speech, 44.1 kHz) | Training, validation and test | [Zenodo](https://doi.org/10.5281/zenodo.13903412) (CC BY 4.0) |
+| **MOBIPHONE** | Unseen devices (generalization) | [liweigithub128/AudioDataset](https://github.com/liweigithub128/AudioDataset) |
+| Splices and segments generated with AI | Evaluation with synthetic voice | [BasededatosAutenticaciondeAudios](https://github.com/DanielMorelos/BasededatosAutenticaciondeAudios) |
 
-El notebook descarga los subconjuntos necesarios (`original_recordings`, `ia_splicing_audio`, `ia_pure_audio`) con un *sparse checkout* del repositorio de datos.
+The notebook downloads the needed subsets (`original_recordings`, `ia_splicing_audio`, `ia_pure_audio`) with a sparse checkout of the data repository. The AI splices were generated with Silero VAD, Whisper and XTTS v2 (voice cloning). The generation pipeline is described in Appendix K of the report.
 
-> Los empalmes con IA se generaron con Silero VAD, Whisper y XTTS v2 (clonación de voz). Los detalles de la cadena están en el Anexo K del informe.
+## Reproducing the results
 
-## Instalación y uso
+Requirements: Python 3.10+. A GPU is recommended for training. Inference runs on CPU.
 
-### Requisitos
+1. Copy `src/training.py` and `src/eer_evaluation.py` to `MyDrive/AudioAuthentication/`.
+2. Open `notebooks/AudioSplicingAuthentication.ipynb` in Colab and mount Google Drive.
+3. Set `output_path` and `run_name` in the configuration section.
+4. Run the cells in order. Intermediate data, checkpoints, model, tables and figures are saved to Drive. The pipeline can resume if results already exist (`SKIP_IF_KFOLD_COMPLETE`, `SKIP_IF_FINAL_MODEL_EXISTS`, `RESUME_FROM_CHECKPOINT`).
 
-- Python 3.10+
-- GPU recomendada para entrenar (la inferencia es viable en CPU)
-
-```bash
-pip install torch torchaudio librosa soundfile scikit-learn scipy numpy pandas \
-            matplotlib seaborn tqdm joblib pytorch-metric-learning torcheval thop pymupdf
-```
-
-### Ejecución en Google Colab
-
-1. Copie `training.py` y `eer_evaluation.py` a `MyDrive/AudioAuthentication/`.
-2. Abra el notebook principal y monte Google Drive.
-3. Ajuste `output_path` y `run_name` en la sección de configuración.
-4. Ejecute las celdas en orden. El pipeline guarda en Drive los datos intermedios, checkpoints, modelo, tablas y figuras, y puede **reanudarse** si ya existen resultados (`SKIP_IF_KFOLD_COMPLETE`, `SKIP_IF_FINAL_MODEL_EXISTS`, `RESUME_FROM_CHECKPOINT`).
-
-### Uso de los módulos
+Using the evaluation module directly:
 
 ```python
 from eer_evaluation import evaluate_eer_complete
@@ -69,43 +66,69 @@ results = evaluate_eer_complete(
     device=device, n_audios_test=200,
     sr=44100, n_fft=2048, hop_length_fft=2048,
     win_sec=1.0, hop_sec=0.25, top_db=30,
-    fixed_threshold={"window": tau_w, "audio": tau_a},  # umbral congelado
+    fixed_threshold={"window": tau_w, "audio": tau_a},  # frozen threshold
     distance_metric="euclidean",
 )
 ```
 
-## Configuración principal
+## Configuration and results
 
-| Parámetro | Valor |
+| Parameter | Value |
 |---|---|
-| Frecuencia de muestreo | 44.1 kHz |
-| Ventana / salto (entrenamiento) | 1 s / 1 s (sin traslape) |
-| Ventana / salto (evaluación) | 1 s / 0.25 s |
-| STFT | `n_fft = 2048`, `hop = 2048`, ventana Hann, log-potencia + z-score por ventana |
-| Embedding | 64 dimensiones, norma L2 |
-| Pérdida | CosFace (`m = 0.2`, `s = 30`) |
-| Optimizador | AdamW (`lr = 1e-3`, `weight decay = 1e-4`) |
-| Lote | 128 (MPerClassSampler) |
-| Métricas de distancia | Euclidiana, Manhattan, Mahalanobis (Ledoit-Wolf), SNR |
-| Semilla | 42 |
+| Sampling rate | 44.1 kHz |
+| Window / hop (training) | 1 s / 1 s (no overlap) |
+| Window / hop (evaluation) | 1 s / 0.25 s |
+| STFT | `n_fft = 2048`, `hop = 2048`, Hann window, power on a logarithmic scale, z-score normalization per window |
+| Embedding | 64 dimensions, L2 norm |
+| Loss | CosFace (`m = 0.2`, `s = 30`) |
+| Optimizer | AdamW (`lr = 1e-3`, `weight decay = 1e-4`) |
+| Batch size | 128 (MPerClassSampler) |
+| Distance metrics | Euclidean, Manhattan, Mahalanobis (Ledoit-Wolf), SNR |
+| Seed | 42 |
 
-## Resultados principales
-
-Todos los umbrales se calibran una sola vez en validación y se congelan. Detalles, intervalos de confianza y tablas completas en el informe.
-
-| Aspecto | Resultado |
+| Result | Value |
 |---|---|
-| Separabilidad de dispositivos vistos (k-NN, prueba) | **96.19 %** |
-| EER por ventana, prueba (euclidiana) | 19.4 % |
-| EER por audio, prueba | 23.5 – 32 % según la métrica |
-| Empalmes con IA, detección por audio (EER propio) | ≈ 21 % |
-| Dispositivos no vistos, EER con umbral propio | 0.5 – 4 % |
-| Parámetros / costo por ventana | 912 576 / ≈ 0.89 GMACs |
-| Tiempo para analizar un audio de ~75 s | 5.7 s en CPU · 0.55 s en GPU (T4) |
+| Seen devices, k-NN accuracy | 96.19 % (95 % CI 95.02 to 97.24) |
+| Seen devices, pairwise EER (Euclidean) | 3.0 % (95 % CI 1.3 to 4.5) |
+| Seen devices, window-level EER (Euclidean) | 19.4 % |
+| Seen devices, audio-level AUC | 0.83 |
+| Seen devices, audio-level EER | 26.0 % Euclidean, 23.5 % Manhattan, 27.0 % SNR, 32.0 % Mahalanobis |
+| Seen devices, peak within 1 s of the real cut | 76 of 100 audios (median error 0.51 s) |
+| Seen devices, above threshold and within 1 s | 51 of 100 audios |
+| Unseen devices, audio-level AUC | 0.999 |
+| Unseen devices, audio-level EER (own threshold) | 1.0 % Euclidean, 1.0 % Manhattan, 4.0 % Mahalanobis, 0.5 % SNR |
+| Unseen devices, peak within 1 s of the real cut | 100 of 100 audios (median error 0.78 s) |
+| Unseen devices, frozen threshold | no splice flagged |
+| AI splices, audio-level AUC | 0.87 |
+| AI splices, audio-level EER | 20.7 % Euclidean (21 to 29 % across metrics) |
+| AI splices, peak within 1 s of the start of the inserted segment | 3 % of 162 audios (median error 17.6 s) |
+| Parameters / cost per window | 912,576 / about 0.89 GMACs |
+| Time for 75 s of audio | 5.7 s on CPU (Intel Xeon 2.0 GHz, 4 threads), 0.55 s on GPU (Tesla T4), both on Google Colab |
 
-**Lectura de los resultados:** el espacio de embeddings separa bien los dispositivos conocidos y conserva el orden de las distancias en dispositivos nuevos, pero el umbral calibrado depende del dominio. Con voz sintetizada por IA el sistema detecta la presencia del empalme a nivel de audio, pero no su ubicación.
+Thresholds are calibrated once on validation data and then frozen. "Own threshold" means the EER point computed on the evaluated set itself, so it measures separability.
 
-## Referencias clave
+Number of audios in each audio-level evaluation:
+- Validation (threshold calibration) and test on seen devices: 100 authentic and 100 spliced, each.
+- Unseen devices (MOBIPHONE): 100 authentic and 100 spliced.
+- AI splices: 200 authentic and 162 spliced.
+
+The pairwise EER uses 200 pairs per class. Full tables and confidence intervals are in the report.
+
+## Scope and limitations
+
+The output is a distance curve over time that shows where the recording changes source, and the examiner interprets it. The decision threshold is specific to each domain: on devices outside POLIPHONE the peaks still mark the cuts, but on a smaller scale, so the threshold has to be recalibrated. MOBIPHONE also differs from POLIPHONE in bandwidth, noise and voices. The model was trained only on source changes between real phones, with no synthetic audio. Even so, it detects splices made with AI-cloned voice at audio level (EER about 21 %), but it cannot locate them. Studying how voice synthesis affects the traces the model relies on was outside the scope of the project.
+
+There are two natural next steps: a self-calibration system that adjusts the threshold from a small sample of the new domain, and training with AI splices or pairing the model with a detector of synthetic speech.
+
+![Same model on unseen devices: each cut produces a peak on a smaller scale](assets/domain_shift.png)
+
+*Recording with four splices between MOBIPHONE devices. Each cut produces a peak, on a smaller scale than in the training domain.*
+
+## Thesis report
+
+*Autenticación de Evidencia de Audio y Detección de Empalmes entre Dispositivos mediante Aprendizaje de Métricas de Distancia sobre Segmentos de Voz No Vocalizados*, Universidad Industrial de Santander (2026), in Spanish. [Repository record](https://noesis.uis.edu.co/handle/20.500.14071/48724).
+
+## References
 
 - Salvi, D. et al. (2024). *POLIPHONE: A dataset for smartphone model identification from audio recordings.* Zenodo.
 - Kotropoulos, C., & Samaras, S. (2014). *Mobile phone identification using recorded speech signals.* IEEE DSP.
@@ -113,6 +136,6 @@ Todos los umbrales se calibran una sola vez en validación y se congelan. Detall
 - Leonzio, D. U. et al. (2023). *Audio splicing detection and localization based on acquisition device traces.* IEEE TIFS.
 - Calderón Ardila, E. F. (2023). *Enfoque de aprendizaje de distancias para la detección de cambios de micrófono en archivos de audio.* UIS.
 
-## Autores
+## Authors
 
-**Daniel Jeshua Morelos Villamizar, Mariana Aleán Rincón, Carlos Julio Solano Cala. Director: Franklin Alexander Sepúlveda Sepúlveda** · Escuela de Ingenierías Eléctrica, Electrónica y Telecomunicaciones (E3T), Universidad Industrial de Santander.
+Daniel Jeshua Morelos Villamizar, Mariana Aleán Rincón and Carlos Julio Solano Cala. Director: Franklin Alexander Sepúlveda Sepúlveda. Escuela de Ingenierías Eléctrica, Electrónica y Telecomunicaciones (E3T), Universidad Industrial de Santander.
