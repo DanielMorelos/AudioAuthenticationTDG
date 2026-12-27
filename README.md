@@ -15,6 +15,10 @@ Detects and locates splices in audio recordings. It checks whether consecutive s
 - On devices the model never saw (MOBIPHONE), the audio-level AUC is **0.999** and the peak falls within 1 s of the cut in all 100 spliced audios. The threshold has to be recalibrated for that domain.
 - A 75 s recording is analyzed in **5.7 s on CPU**. The model has 912,576 parameters.
 
+## Demo
+
+Colab notebook with pretrained weights (CPU is enough; an 88 s recording takes about 30 s on a free instance): [Open in Colab](https://colab.research.google.com/github/DanielMorelos/AudioAuthenticationTDG/blob/main/notebooks/demo.ipynb)
+
 ## How it works
 
 The audio is split into 1 s windows. For each window, a spectrogram is computed: it shows how much energy there is at each frequency over time. It comes from the short-time Fourier transform (STFT), with energy on a logarithmic scale, and has 1025 frequency bins × 22 time frames. A 2D CNN with shared weights (a Siamese structure) maps each window to a 64-dimensional embedding with unit L2 norm. The distance between embeddings of consecutive windows, with a 0.25 s hop, gives a curve over time. The maximum of that curve is the score of the audio. The audio is automatically declared spliced if the score exceeds a threshold calibrated by EER on validation data and then frozen. The splice is located at the time of the peak. Since the output is the full curve, the examiner can also review peaks that stand out from the rest of the curve even if they stay below the threshold. If a detailed analysis shows that such a peak is a change of source, the audio can be considered spliced. The conclusion belongs to the examiner, not to the system. This is useful, for example, on devices outside the training domain, where the threshold is not transferable.
@@ -31,8 +35,10 @@ The network is trained with CosFace, using only unvoiced segments and background
 |---|---|
 | `src/training.py` | `Trainer` class: training loop with scheduler, early stopping, gradient clipping and resumable checkpoints. |
 | `src/eer_evaluation.py` | Window-level and audio-level evaluation (EER, FAR, FRR), synthetic splice generation, localization strategies (baseline, median, entropy), evaluation on AI splices and reports. |
+| `src/inference.py` | Runs the pretrained model on one audio file and saves a figure with the distance curve. |
 | `notebooks/AudioSplicingAuthentication.ipynb` | Full pipeline: data loading, split, unvoiced segment extraction, cross-validation, training, calibration, final evaluations, bootstrap and diagnostics. Meant to run on Google Colab. |
-| `src/audiosplicingauthentication.py` | The same notebook exported as a script, for reading. |
+| `notebooks/demo.ipynb` | Colab demo on an original and a spliced recording. |
+| `src/audiosplicingauthentication.py` | The same notebook exported as a script. |
 | `docs/anexos/` | Appendices of the thesis report, in Spanish. |
 | `weights/` | Pretrained weights (3.6 MB). |
 | `assets/` | Figures used in this README. |
