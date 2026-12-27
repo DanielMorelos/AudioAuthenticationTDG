@@ -19,6 +19,17 @@ Detecta y localiza empalmes en grabaciones de audio. Comprueba si los segmentos 
 
 Notebook de Colab con pesos preentrenados (basta con CPU; una grabación de 88 s tarda unos 30 s en una instancia gratuita): [Abrir en Colab](https://colab.research.google.com/github/DanielMorelos/AudioAuthenticationTDG/blob/main/notebooks/demo.ipynb)
 
+O en local:
+
+```bash
+git clone https://github.com/DanielMorelos/AudioAuthenticationTDG.git
+cd AudioAuthenticationTDG
+pip install -r requirements.txt
+python src/inference.py --audio su_archivo.wav --weights weights/siamese_model.pth
+```
+
+El script guarda una figura con la curva de distancia y el pico más alto.
+
 ## Cómo funciona
 
 El audio se divide en ventanas de 1 s. De cada ventana se calcula un espectrograma, que muestra cuánta energía hay en cada frecuencia a lo largo del tiempo. Se obtiene con la transformada de Fourier de tiempo corto (STFT), con la energía en escala logarítmica, y tiene 1025 frecuencias × 22 instantes de tiempo. Una CNN 2D de pesos compartidos (estructura siamesa) transforma cada ventana en un embedding de 64 dimensiones con norma L2 unitaria. La distancia entre los embeddings de ventanas consecutivas, con un salto de 0.25 s, produce una curva en el tiempo. El máximo de esa curva es la puntuación del audio. El audio se declara empalmado de forma automática si la puntuación supera un umbral calibrado por EER en validación y luego congelado. El empalme se localiza en el instante del pico. Como la salida es la curva completa, el perito también puede revisar los picos que sobresalen del resto de la curva aunque no superen el umbral. Si el análisis detallado indica que corresponden a un cambio de fuente, el audio puede considerarse empalmado. La conclusión es del perito, no del sistema. Esto es útil, por ejemplo, en dispositivos fuera del dominio de entrenamiento, donde el umbral no es transferible.
@@ -55,7 +66,7 @@ El notebook descarga los subconjuntos necesarios (`original_recordings`, `ia_spl
 
 ## Reproducir los resultados
 
-Requisitos: Python 3.10+. Se recomienda GPU para entrenar. La inferencia funciona en CPU.
+Requisitos: Python 3.11+. Se recomienda GPU para entrenar. La inferencia funciona en CPU.
 
 1. Copie `src/training.py` y `src/eer_evaluation.py` a `MyDrive/AudioAuthentication/`.
 2. Abra `notebooks/AudioSplicingAuthentication.ipynb` en Colab y monte Google Drive.
