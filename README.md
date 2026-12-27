@@ -37,8 +37,8 @@ The network is trained with CosFace, using only unvoiced segments and background
 | `src/eer_evaluation.py` | Window-level and audio-level evaluation (EER, FAR, FRR), synthetic splice generation, localization strategies (baseline, median, entropy), evaluation on AI splices and reports. |
 | `src/inference.py` | Runs the pretrained model on one audio file and saves a figure with the distance curve. |
 | `notebooks/AudioSplicingAuthentication.ipynb` | Full pipeline: data loading, split, unvoiced segment extraction, cross-validation, training, calibration, final evaluations, bootstrap and diagnostics. Meant to run on Google Colab. |
-| `notebooks/demo.ipynb` | Colab demo on an original and a spliced recording. |
 | `src/audiosplicingauthentication.py` | The same notebook exported as a script. |
+| `notebooks/demo.ipynb` | Colab demo on an original and a spliced recording. |
 | `docs/anexos/` | Appendices of the thesis report, in Spanish. |
 | `weights/` | Pretrained weights (3.6 MB). |
 | `assets/` | Figures used in this README. |
