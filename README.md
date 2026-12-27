@@ -19,6 +19,15 @@ Detects and locates splices in audio recordings. It checks whether consecutive s
 
 Colab notebook with pretrained weights (CPU is enough; an 88 s recording takes about 30 s on a free instance): [Open in Colab](https://colab.research.google.com/github/DanielMorelos/AudioAuthenticationTDG/blob/main/notebooks/demo.ipynb)
 
+Or locally:
+
+```bash
+git clone https://github.com/DanielMorelos/AudioAuthenticationTDG.git
+cd AudioAuthenticationTDG
+pip install -r requirements.txt
+python src/inference.py --audio your_file.wav --weights weights/siamese_model.pth
+```
+
 ## How it works
 
 The audio is split into 1 s windows. For each window, a spectrogram is computed: it shows how much energy there is at each frequency over time. It comes from the short-time Fourier transform (STFT), with energy on a logarithmic scale, and has 1025 frequency bins × 22 time frames. A 2D CNN with shared weights (a Siamese structure) maps each window to a 64-dimensional embedding with unit L2 norm. The distance between embeddings of consecutive windows, with a 0.25 s hop, gives a curve over time. The maximum of that curve is the score of the audio. The audio is automatically declared spliced if the score exceeds a threshold calibrated by EER on validation data and then frozen. The splice is located at the time of the peak. Since the output is the full curve, the examiner can also review peaks that stand out from the rest of the curve even if they stay below the threshold. If a detailed analysis shows that such a peak is a change of source, the audio can be considered spliced. The conclusion belongs to the examiner, not to the system. This is useful, for example, on devices outside the training domain, where the threshold is not transferable.
@@ -55,7 +64,7 @@ The notebook downloads the needed subsets (`original_recordings`, `ia_splicing_a
 
 ## Reproducing the results
 
-Requirements: Python 3.10+. A GPU is recommended for training. Inference runs on CPU.
+Requirements: Python 3.11+. A GPU is recommended for training. Inference runs on CPU.
 
 1. Copy `src/training.py` and `src/eer_evaluation.py` to `MyDrive/AudioAuthentication/`.
 2. Open `notebooks/AudioSplicingAuthentication.ipynb` in Colab and mount Google Drive.
