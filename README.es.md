@@ -15,6 +15,10 @@ Detecta y localiza empalmes en grabaciones de audio. Comprueba si los segmentos 
 - En dispositivos que el modelo nunca vio (MOBIPHONE), el AUC a nivel de audio es **0.999** y el pico cae a menos de 1 s del corte en los 100 audios empalmados. El umbral debe recalibrarse para ese dominio.
 - Un audio de 75 s se analiza en **5.7 s en CPU**. El modelo tiene 912 576 parámetros.
 
+## Demo
+
+Notebook de Colab con pesos preentrenados (basta con CPU; una grabación de 88 s tarda unos 30 s en una instancia gratuita): [Abrir en Colab](https://colab.research.google.com/github/DanielMorelos/AudioAuthenticationTDG/blob/main/notebooks/demo.ipynb)
+
 ## Cómo funciona
 
 El audio se divide en ventanas de 1 s. De cada ventana se calcula un espectrograma, que muestra cuánta energía hay en cada frecuencia a lo largo del tiempo. Se obtiene con la transformada de Fourier de tiempo corto (STFT), con la energía en escala logarítmica, y tiene 1025 frecuencias × 22 instantes de tiempo. Una CNN 2D de pesos compartidos (estructura siamesa) transforma cada ventana en un embedding de 64 dimensiones con norma L2 unitaria. La distancia entre los embeddings de ventanas consecutivas, con un salto de 0.25 s, produce una curva en el tiempo. El máximo de esa curva es la puntuación del audio. El audio se declara empalmado de forma automática si la puntuación supera un umbral calibrado por EER en validación y luego congelado. El empalme se localiza en el instante del pico. Como la salida es la curva completa, el perito también puede revisar los picos que sobresalen del resto de la curva aunque no superen el umbral. Si el análisis detallado indica que corresponden a un cambio de fuente, el audio puede considerarse empalmado. La conclusión es del perito, no del sistema. Esto es útil, por ejemplo, en dispositivos fuera del dominio de entrenamiento, donde el umbral no es transferible.
@@ -31,8 +35,10 @@ La red se entrena con CosFace usando solo segmentos no vocalizados y ruido de fo
 |---|---|
 | `src/training.py` | Clase `Trainer`: bucle de entrenamiento con scheduler, detención temprana, recorte de gradiente y checkpoints reanudables. |
 | `src/eer_evaluation.py` | Evaluación a nivel de ventana y de audio (EER, FAR, FRR), generación de empalmes sintéticos, estrategias de localización (base, mediana, entropía), evaluación con empalmes de IA y reportes. |
+| `src/inference.py` | Corre el modelo preentrenado sobre un audio y guarda una figura con la curva de distancia. |
 | `notebooks/AudioSplicingAuthentication.ipynb` | Pipeline completo: carga de datos, partición, extracción de segmentos no vocalizados, validación cruzada, entrenamiento, calibración, evaluaciones finales, bootstrap y diagnósticos. Pensado para ejecutarse en Google Colab. |
-| `src/audiosplicingauthentication.py` | El mismo notebook exportado como script, para lectura. |
+| `src/audiosplicingauthentication.py` | El mismo notebook exportado como script. |
+| `notebooks/demo.ipynb` | Demo en Colab con una grabación original y una empalmada. |
 | `docs/anexos/` | Anexos del informe de tesis. |
 | `weights/` | Pesos preentrenados (3.6 MB). |
 | `assets/` | Figuras usadas en este README. |
