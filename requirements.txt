@@ -1,0 +1,16 @@
+torch==2.14.1
+torchaudio==2.11.0
+numpy==2.4.6
+scipy==1.16.3
+pandas==2.2.3
+scikit-learn==1.6.1
+librosa==0.11.0
+soundfile==0.14.0
+matplotlib==3.10.0
+seaborn==0.13.2
+joblib==1.6.0
+tqdm==4.67.3
+pytorch-metric-learning==2.9.0
+torcheval==0.0.7
+thop==0.1.1-2209072238
+pymupdf==1.28.2
